@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1218">
+<title>株価ダッシュボード｜日本株・米国株</title>
+<style>
+:root{
+  --bg:#0f1218;--panel:#171b23;--panel2:#1e2430;--line:#2a3140;
+  --text:#e8ecf3;--sub:#9aa4b5;--up:#ff5a6e;--down:#3fa7ff;--flat:#c9b458;
+  --accent:#7c8cff;--warn:#ffb347;--err:#ff8a8a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;-webkit-text-size-adjust:100%}
+a{color:#a9b5ff}
+button{font-family:inherit}
+.top{position:sticky;top:0;z-index:10;background:rgba(15,18,24,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.topbar{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:10px 14px 6px}
+.topbar h1{font-size:17px;margin:0;white-space:nowrap}
+.topbar .upd{margin-left:auto;color:var(--sub);font-size:11px;text-align:right}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:6px 10px;font-size:13px;cursor:pointer}
+.strip{max-width:1200px;margin:0 auto;display:flex;gap:8px;overflow-x:auto;padding:4px 14px 10px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.ix{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer;min-width:118px}
+.ix .n{font-size:11px;color:var(--sub)}
+.ix .p{font-size:14px;font-weight:700;margin-top:1px}
+.ix .c{font-size:11px;font-weight:600}
+.wrap{max-width:1200px;margin:0 auto;padding:6px 14px 60px}
+.layout{display:grid;grid-template-columns:1fr;gap:0 14px}
+@media(max-width:979px){.layout{display:flex;flex-direction:column}.side{display:contents}#searchCard{order:0}main{order:1}#wlCard{order:2}
+  #searchCard .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}#searchCard .chips::-webkit-scrollbar{display:none}#searchCard .chip{flex:0 0 auto}}
+@media(min-width:980px){.layout{grid-template-columns:330px 1fr}.side{position:sticky;top:120px;align-self:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 small{color:var(--sub);font-weight:400;font-size:11px;margin-left:auto;text-align:right}
+.notice{background:#2a2216;border:1px solid #5a4422;color:#f3d9a8;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;margin:12px 0}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tab{flex:1;padding:7px 0;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--sub);font-size:13px;text-align:center;cursor:pointer}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12px;cursor:pointer;color:var(--text)}
+.chip span{color:var(--sub);margin-left:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text]{flex:1;min-width:120px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0c0f14;color:var(--text);font-size:16px}
+select{padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:#0c0f14;color:var(--text);font-size:14px}
+.go{padding:10px 16px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.sub-btn{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:13px;cursor:pointer}
+.hint{color:var(--sub);font-size:11px;line-height:1.6;margin-top:6px}
+/* watchlist */
+.wl{list-style:none;margin:0;padding:0}
+.wl li{display:grid;grid-template-columns:1fr 64px 86px 22px;align-items:center;gap:6px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.wl li.on{background:#20263a;border-radius:8px}
+.wl .nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl .cd{font-size:10px;color:var(--sub)}
+.wl canvas{width:64px;height:24px}
+.wl .px{text-align:right;font-size:13px;font-weight:700}
+.wl .pc{text-align:right;font-size:11px;font-weight:600}
+.wl .x{background:none;border:0;color:var(--sub);font-size:15px;cursor:pointer;padding:0}
+/* quote */
+.qhead{display:flex;align-items:flex-start;gap:10px}
+.qname{font-size:18px;font-weight:800;line-height:1.3}
+.qcode{color:var(--sub);font-size:12px;margin-top:2px}
+.star{margin-left:auto;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
+.star.on{border-color:var(--warn);color:var(--warn)}
+.qprice{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px}
+.qprice .p{font-size:32px;font-weight:800;letter-spacing:.01em}
+.qprice .c{font-size:16px;font-weight:700}
+.qtime{color:var(--sub);font-size:11px;margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+.st{background:var(--panel2);border-radius:9px;padding:8px}
+.st .k{font-size:10px;color:var(--sub)}
+.st .v{font-size:14px;font-weight:700;margin-top:2px}
+/* chart */
+.rtabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:8px}
+.rt{flex:1;min-width:44px;padding:6px 0;text-align:center;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--sub);cursor:pointer}
+.rt.on{background:#262c45;border-color:var(--accent);color:var(--text);font-weight:700}
+.opts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}
+.opts label{display:flex;align-items:center;gap:4px;cursor:pointer}
+#ohlc{font-size:11px;color:var(--sub);min-height:16px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+#candle{width:100%;height:340px;display:block;touch-action:pan-y}
+@media(min-width:980px){#candle{height:400px}}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--sub);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+/* forecast */
+.base{font-size:15px;font-weight:700;line-height:1.6}
+.calib{background:var(--panel2);border-radius:10px;padding:11px;margin-top:8px;font-size:13px;line-height:1.7}
+.kvs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+@media(max-width:520px){.kvs{grid-template-columns:repeat(2,1fr)}}
+.kv{background:var(--panel2);border-radius:9px;padding:9px}
+.kv .k{font-size:10px;color:var(--sub)}
+.kv .v{font-size:15px;font-weight:700;margin-top:2px}
+.tbl{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--sub);font-weight:500;font-size:10px}
+th:first-child,td:first-child{text-align:left}
+.sig td{white-space:normal;text-align:left;vertical-align:top}
+.bar{position:relative;height:6px;background:#0c0f14;border-radius:3px;margin-top:5px;overflow:hidden}
+.bar span{position:absolute;top:0;bottom:0;border-radius:3px}
+.bar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#556}
+.verdict{display:flex;align-items:center;gap:12px;background:var(--panel2);border-radius:10px;padding:12px;margin-bottom:8px}
+.verdict .d{font-size:22px;font-weight:800}
+.verdict .s{font-size:12px;color:var(--sub);line-height:1.6}
+.tag{display:inline-block;min-width:30px;text-align:center;font-size:11px;padding:2px 6px;border-radius:6px;font-weight:700;flex:0 0 auto}
+.tag.p{background:#4a1820;color:var(--up)}.tag.n{background:#132c4a;color:var(--down)}.tag.z{background:#2a2f3a;color:var(--sub)}
+.news{padding:0;margin:0}
+.news li{list-style:none;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.5;display:flex;gap:8px}
+.news .meta{color:var(--sub);font-size:11px}
+.regions{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.region{background:var(--panel2);border-radius:10px;padding:9px;cursor:pointer}
+.region .nm{font-size:12px;color:var(--sub)}
+.region .sc{font-size:17px;font-weight:800;margin-top:2px}
+.region .cnt{font-size:10px;color:var(--sub)}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--flat)}
+.err{color:var(--err);font-size:13px;line-height:1.7}
+.warn{color:var(--warn);font-size:12px;line-height:1.7}
+ul.msg{margin:6px 0 0;padding-left:18px}
+.loading{color:var(--sub);font-size:13px;padding:8px 0}
+pre{background:#0c0f14;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:11px;overflow:auto}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--sub);font-size:12px}
+footer{color:var(--sub);font-size:11px;line-height:1.8;margin-top:20px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="topbar">
+    <h1>📈 株価ダッシュボード</h1>
+    <div class="upd" id="upd">—</div>
+    <button class="iconbtn" id="refresh" title="更新">↻</button>
+  </div>
+  <div class="strip" id="strip"></div>
+</div>
+
+<div class="wrap">
+<div class="layout">
+
+<!-- 左：検索とお気に入り -->
+<aside class="side">
+  <section class="card" id="searchCard">
+    <h2>🔍 銘柄をさがす</h2>
+    <div class="row">
+      <input type="text" id="sym" placeholder="7203 / AAPL / ^N225" autocomplete="off" autocapitalize="characters">
+      <button class="go" id="goBtn">表示</button>
+    </div>
+    <div class="hint">日本株は証券コード（285A のような英字入りも可）、米国株はティッカー。</div>
+    <div class="tabs" style="margin-top:10px">
+      <div class="tab on" data-mk="jp">日本株</div>
+      <div class="tab" data-mk="us">米国株</div>
+      <div class="tab" data-mk="idx">指数・為替</div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section class="card" id="wlCard">
+    <h2>⭐ お気に入り <small>このスマホ内だけに保存</small></h2>
+    <ul class="wl" id="wl"></ul>
+    <div class="hint">銘柄画面の「☆ お気に入り」で追加。×で外せます。</div>
+  </section>
+</aside>
+
+<!-- 右：銘柄の詳細 -->
+<main>
+  <section class="card" id="quoteCard"><div class="loading">読み込み中…</div></section>
+
+  <section class="card">
+    <div class="rtabs" id="rtabs">
+      <div class="rt" data-r="1d">1日</div>
+      <div class="rt" data-r="5d">5日</div>
+      <div class="rt" data-r="1mo">1か月</div>
+      <div class="rt on" data-r="6mo">6か月</div>
+      <div class="rt" data-r="1y">1年</div>
+      <div class="rt" data-r="5y">5年</div>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optMA" checked>移動平均</label>
+      <label><input type="checkbox" id="optFc" checked>予想レンジ</label>
+      <label>予測 <select id="hSel"><option value="5" selected>5営業日</option><option value="10">10営業日</option><option value="20">20営業日</option></select></label>
+    </div>
+    <div id="ohlc">チャートを触ると、その日の値が出ます</div>
+    <canvas id="candle"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="hint" id="chartNote"></div>
+  </section>
+
+  <section class="card" id="fcCard"><h2>📏 予想レンジ</h2><div class="loading">計算待ち…</div></section>
+  <section class="card" id="sigCard"><h2>🧮 計算式とニュースの判定</h2><div class="loading">計算待ち…</div></section>
+  <section class="card" id="newsCard"><h2>📰 この銘柄のニュース</h2><div class="loading">読み込み中…</div></section>
+
+  <section class="card" id="worldCard">
+    <h2>🌏 世界動向 <small id="worldTime">読み込み中…</small></h2>
+    <div class="regions" id="regions"></div>
+    <div id="regionNews"></div>
+    <div class="hint">Googleニュースで直近3日の見出しを地域ごとに検索し、明るい言葉・暗い言葉の数から＋/−を出しています。カードをタップすると見出しが出ます。</div>
+  </section>
+
+  <div class="notice">直近の値動きの大きさから計算した統計的な目安で、将来の株価を保証するものではありません。決算や急なニュースは反映できません。売買はご自身の判断で行ってください。株価は無料のデータを使っており、日本株は約20分遅れることがあります。</div>
+
+  <section class="card">
+    <h2>⚙️ データ取得の設定</h2>
+    <div class="hint">Yahoo FinanceとGoogleニュースはブラウザから直接読めないため、無料の中継サーバーを経由しています。止まりやすいときは、自分専用の中継（Cloudflare Workers・無料枠）を登録してください。</div>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="proxyIn" placeholder="https://xxxx.workers.dev/?url=">
+      <button class="sub-btn" id="proxySave">保存</button>
+    </div>
+    <details>
+      <summary>自分専用の中継（Cloudflare Worker）のコード</summary>
+<pre>export default {
+  async fetch(req) {
+    const u = new URL(req.url).searchParams.get('url');
+    if (!u) return new Response('url required', { status: 400 });
+    if (!/^https:\/\/(query1\.finance\.yahoo\.com|news\.google\.com)\//.test(u))
+      return new Response('forbidden', { status: 403 });
+    const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const h = new Headers(r.headers);
+    h.set('Access-Control-Allow-Origin', '*');
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+};</pre>
+      <div class="hint">Cloudflareで「Worker」を作って上のコードを貼り、公開されたURLの末尾に <b>/?url=</b> を付けて保存します。</div>
+    </details>
+  </section>
+
+  <footer>
+    <b>予想レンジの計算</b>：σ＝直近最大120日の日次対数収益率の標本標準偏差、μ＝直近12日平均の半分（±0.5σで頭打ち）を1日ごとに0.8倍に弱めて合計。範囲＝中心±z×σ×√日数。z は68%で1.0・95%で1.96が下限で、過去の検証の外れ方が30回分以上あれば実績に合わせて広げます。的中率は、各時点でその時点までのデータだけを使って同じ計算をした結果です。<br>
+    <b>計算式とニュースの判定</b>：移動平均・RSI・MACD・ボリンジャーバンド・回帰トレンド・モメンタム（60%）、銘柄ニュース（25%）、世界動向（15%）を−100〜+100で合成した参考の向きです。予想レンジの計算には使っていません。<br>
+    <b>限界</b>：幅は「過去の値動きの大きさが続く」という仮定に立ちます。中心線の向きの的中率は5割前後になることが多く、向きではなく幅を見るためのものです。的中率は過去1年の実績で、将来の的中を保証しません。<br>
+    データ：Yahoo Finance（株価）、Google ニュース（見出し）。
+  </footer>
+</main>
+</div>
+</div>
+
+<script>
+/* =====================================================================
+   予想レンジ：仕様書 9章の参照実装（変更なし）
+   ===================================================================== */
+const C = { MIN_RETURNS: 20, LOOKBACK: 120, DRIFT_WINDOW: 12, DRIFT_DECAY: 0.8, Z68: 1.0, Z95: 1.96, MIN_ERRORS: 30 };
+function mean(a) { return a.reduce((s, x) => s + x, 0) / a.length; }
+function stdSample(a) { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
+function quantile(values, q) {
+  const s = [...values].sort((x, y) => x - y);
+  const pos = (s.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+}
+function params(r) {
+  const sigma = stdSample(r.slice(-C.LOOKBACK));
+  let mu = mean(r.slice(-C.DRIFT_WINDOW)) * 0.5;
+  mu = Math.max(-0.5 * sigma, Math.min(0.5 * sigma, mu));
+  return { sigma, mu };
+}
+function band(p, sigma, mu, k, z68, z95) {
+  let d = 0;
+  for (let i = 1; i <= k; i++) d += mu * C.DRIFT_DECAY ** i;
+  const w = sigma * Math.sqrt(k), c = Math.log(p) + d;
+  return { center: Math.exp(c), lo68: Math.exp(c - z68 * w), hi68: Math.exp(c + z68 * w),
+           lo95: Math.exp(c - z95 * w), hi95: Math.exp(c + z95 * w) };
+}
+function widths(errors) {
+  if (errors.length < C.MIN_ERRORS) return { z68: C.Z68, z95: C.Z95 };
+  const a = errors.map(Math.abs);
+  const z68 = Math.max(C.Z68, quantile(a, 0.68));
+  return { z68, z95: Math.max(C.Z95, quantile(a, 0.95), z68) };
+}
+function nextWeekdays(isoDate, n) {
+  const out = []; const d = new Date(isoDate + "T00:00:00Z");
+  while (out.length < n) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6) out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+const round2 = (x) => Math.round(x * 100) / 100;
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+function forecastDaily(rows, H) {
+  const closes = rows.map((x) => x.close), n = closes.length;
+  const r = [];
+  for (let i = 1; i < n; i++) r.push(Math.log(closes[i] / closes[i - 1]));
+  if (r.length < C.MIN_RETURNS) return { available: false, reason: `終値が足りません（${C.MIN_RETURNS + 1}営業日分以上が必要、入力は${n}日分）` };
+  const { sigma, mu } = params(r);
+  if (!(sigma > 0)) return { available: false, reason: "値動きがないため予測できません" };
+  let samples = 0, w68 = 0, w95 = 0, ds = 0, dh = 0; const done = [];
+  for (let i = 0; i < n - H; i++) {
+    const past = r.slice(0, i);
+    if (past.length < C.MIN_RETURNS) continue;
+    const p = params(past);
+    if (!(p.sigma > 0)) continue;
+    const z = widths(done.filter(([j]) => j <= i).map(([, e]) => e));
+    const b = band(closes[i], p.sigma, p.mu, H, z.z68, z.z95), t = closes[i + H];
+    samples++; if (b.lo68 <= t && t <= b.hi68) w68++; if (b.lo95 <= t && t <= b.hi95) w95++;
+    if (Math.abs(b.center - closes[i]) > 1e-9 && t !== closes[i]) { ds++; if ((b.center > closes[i]) === (t > closes[i])) dh++; }
+    done.push([i + H, (Math.log(t) - Math.log(b.center)) / (p.sigma * Math.sqrt(H))]);
+  }
+  const errors = done.map(([, e]) => e), z = widths(errors);
+  const dates = nextWeekdays(rows[n - 1].date, H), last = closes[n - 1];
+  const points = dates.map((date, idx) => {
+    const b = band(last, sigma, mu, idx + 1, z.z68, z.z95);
+    return { k: idx + 1, date, center: round2(b.center), lo68: round2(b.lo68), hi68: round2(b.hi68), lo95: round2(b.lo95), hi95: round2(b.hi95) };
+  });
+  const notes = [];
+  if (errors.length < C.MIN_ERRORS) notes.push("過去の検証がまだ少ないため、幅は正規分布の仮定のままです（実際より狭い可能性があります）");
+  return { available: true, base_date: rows[n - 1].date, base_price: last,
+    sigma_pct: Math.round(sigma * 1e6) / 1e4, drift_pct: Math.round(mu * 1e6) / 1e4,
+    returns_used: Math.min(r.length, C.LOOKBACK), z68: Math.round(z.z68 * 1e4) / 1e4, z95: Math.round(z.z95 * 1e4) / 1e4,
+    calibration: { samples, within68_pct: pct(w68, samples), within95_pct: pct(w95, samples), direction_samples: ds, direction_hit_pct: pct(dh, ds) },
+    points, notes };
+}
+
+/* =====================================================================
+   ダッシュボード
+   ===================================================================== */
+(function(){
+"use strict";
+
+const PRESETS = {
+  jp: [["7203.T","トヨタ自動車"],["6758.T","ソニーグループ"],["8306.T","三菱UFJ"],["9984.T","ソフトバンクG"],["7974.T","任天堂"],
+       ["6861.T","キーエンス"],["8035.T","東京エレクトロン"],["9983.T","ファーストリテイリング"],["6501.T","日立製作所"],["8058.T","三菱商事"],
+       ["6098.T","リクルート"],["4063.T","信越化学"],["9433.T","KDDI"],["4502.T","武田薬品"],["7267.T","ホンダ"]],
+  us: [["AAPL","Apple"],["MSFT","Microsoft"],["NVDA","NVIDIA"],["AMZN","Amazon"],["GOOGL","Alphabet"],["META","Meta"],["TSLA","Tesla"],
+       ["AVGO","Broadcom"],["JPM","JPMorgan"],["BRK-B","Berkshire Hathaway"],["LLY","Eli Lilly"],["V","Visa"],["WMT","Walmart"],["XOM","Exxon Mobil"],["NFLX","Netflix"]],
+  idx: [["^N225","日経平均"],["^TOPX","TOPIX"],["^GSPC","S&P500"],["^DJI","NYダウ"],["^IXIC","ナスダック総合"],["USDJPY=X","ドル円"]]
+};
+const STRIP = ["^N225","^DJI","^GSPC","^IXIC","USDJPY=X"];
+const NAME = {}; Object.values(PRESETS).flat().forEach(([s,n]) => NAME[s] = n);
+const DEFAULT_WL = ["7203.T","6758.T","AAPL","NVDA"];
+
+const REGIONS = [
+  {id:"us", nm:"🇺🇸 米国", q:"米国 経済 OR FRB OR 米国株"},
+  {id:"eu", nm:"🇪🇺 欧州", q:"欧州 経済 OR ECB OR ユーロ圏"},
+  {id:"cn", nm:"🇨🇳 中国", q:"中国 経済 OR 中国株 OR 人民元"},
+  {id:"jp", nm:"🇯🇵 日本", q:"日本 経済 OR 日銀 OR 日経平均"},
+  {id:"oil",nm:"🛢 資源・中東", q:"原油 OR 中東 OR OPEC"},
+  {id:"em", nm:"🌏 新興国", q:"新興国 経済 OR インド経済 OR 東南アジア経済"},
+  {id:"gl", nm:"🌐 世界全体", q:"世界経済 OR 地政学 OR 世界株"}
+];
+const W_JP = {us:.25, eu:.08, cn:.15, jp:.30, oil:.08, em:.06, gl:.08};
+const W_US = {us:.40, eu:.12, cn:.12, jp:.05, oil:.10, em:.06, gl:.15};
+
+/* ---------- 小道具 ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : "#";
+const clip = (x, a=-1, b=1) => Math.max(a, Math.min(b, x));
+const store = {
+  get(k){ try{ const v = JSON.parse(localStorage.getItem(k)); if(!v) return null; if(v.exp && v.exp < Date.now()) return null; return v.data; }catch(e){ return null; } },
+  set(k,d,ttl){ try{ localStorage.setItem(k, JSON.stringify({data:d, exp: ttl ? Date.now()+ttl : 0})); }catch(e){} }
+};
+function normSym(s){ s = s.trim().toUpperCase().replace(/\s/g,""); if(/^\d{3}[0-9A-Z]$/.test(s)) return s + ".T"; return s; }
+function marketOf(sym){ return (/\.T$/.test(sym) || sym === "^N225" || sym === "^TOPX" || sym === "USDJPY=X") ? "jp" : "us"; }
+function decOf(sym, cur, v){
+  if(/=X$/.test(sym)) return 3;
+  if(cur === "JPY" && !sym.startsWith("^")) return Math.abs(v - Math.round(v)) > 1e-6 ? 1 : 0;
+  return 2;
+}
+function fmt(v, sym, cur){ if(v == null || !isFinite(v)) return "—"; const d = decOf(sym, cur, v); return v.toLocaleString("ja-JP",{minimumFractionDigits:d, maximumFractionDigits:d}); }
+function fmtPx(v, sym, cur){ const s = fmt(v, sym, cur); if(s === "—") return s; return sym.startsWith("^") || /=X$/.test(sym) ? s : cur === "JPY" ? s + "円" : cur === "USD" ? "$" + s : s; }
+function fmtChg(chg, p, sym, cur){ if(chg == null) return "—"; const sg = chg > 0 ? "+" : chg < 0 ? "−" : "±"; return `${sg}${fmt(Math.abs(chg), sym, cur)}（${sg}${Math.abs(p).toFixed(2)}%）`; }
+function fmtVol(v){ if(v == null || !isFinite(v) || v === 0) return "—"; if(v >= 1e8) return (v/1e8).toFixed(2) + "億"; if(v >= 1e4) return (v/1e4).toFixed(1) + "万"; return v.toLocaleString(); }
+function chgCls(x){ return x > 0 ? "up" : x < 0 ? "down" : ""; }
+function scoreCls(s){ return s > .15 ? "up" : s < -.15 ? "down" : "flat"; }
+function fmtScore(s){ return (s >= 0 ? "+" : "−") + Math.abs(s*100).toFixed(0); }
+function bar(s){ const w = Math.abs(s)*50, left = s >= 0 ? 50 : 50 - w; return `<div class="bar"><span style="left:${left}%;width:${w}%;background:${s>=0?"var(--up)":"var(--down)"}"></span></div>`; }
+function md(iso){ const [, m, d] = iso.split("-"); return `${+m}月${+d}日`; }
+function isoOf(tSec, off){ return new Date((tSec + (off||0)) * 1000).toISOString().slice(0,10); }
+function ago(t){ const h = (Date.now()-t)/36e5; return h < 1 ? "1時間以内" : h < 24 ? Math.floor(h) + "時間前" : Math.floor(h/24) + "日前"; }
+
+/* ---------- 取得（中継・同時4本まで・同じURLはまとめる） ---------- */
+const PROXIES = [
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(u)
+];
+let active = 0; const waitQ = [];
+const acquire = () => new Promise(res => { const go = () => { active++; res(); }; active < 4 ? go() : waitQ.push(go); });
+const release = () => { active--; const nx = waitQ.shift(); if(nx) nx(); };
+const inflight = new Map();
+function fetchText(url){
+  if(inflight.has(url)) return inflight.get(url);
+  const p = (async () => {
+    await acquire();
+    try{
+      const list = []; const custom = store.get("customProxy");
+      if(custom) list.push(u => custom + encodeURIComponent(u));
+      list.push(...PROXIES);
+      let lastErr;
+      for(const px of list){
+        let timer;
+        try{
+          // AbortSignal を渡すと一部の表示環境で「The object can not be cloned」になるため、時間切れは別に判定する
+          const r = await Promise.race([
+            fetch(px(url)),
+            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("時間切れ")), 12000); })
+          ]);
+          if(!r.ok) throw new Error("HTTP " + r.status);
+          const tx = await r.text();
+          if(!tx || tx.length < 30) throw new Error("空の応答");
+          return tx;
+        }catch(e){ lastErr = e; } finally{ clearTimeout(timer); }
+      }
+      throw lastErr || new Error("取得できませんでした");
+    } finally { release(); inflight.delete(url); }
+  })();
+  inflight.set(url, p);
+  return p;
+}
+
+const mem = new Map();
+async function fetchChart(sym, range, interval, ttl){
+  const key = `ch:${sym}:${range}:${interval}`;
+  const m = mem.get(key); if(m && m.exp > Date.now()) return m.data;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}&includePrePost=false`;
+  let j;
+  try{ j = JSON.parse(await fetchText(url)); }catch(e){ throw new Error("株価を取得できませんでした（" + e.message + "）"); }
+  if(j && j.chart && j.chart.error) throw new Error("銘柄が見つかりません：" + sym);
+  const r = j && j.chart && j.chart.result && j.chart.result[0];
+  if(!r || !r.timestamp || !r.indicators) throw new Error("データがありません：" + sym);
+  const meta = r.meta || {}, q = (r.indicators.quote && r.indicators.quote[0]) || {}, off = meta.gmtoffset || 0;
+  const rows = [];
+  r.timestamp.forEach((t, i) => {
+    const c = q.close && q.close[i]; if(c == null || !isFinite(c) || c <= 0) return;
+    const o = q.open && q.open[i] != null ? q.open[i] : c;
+    const h = q.high && q.high[i] != null ? q.high[i] : Math.max(o, c);
+    const l = q.low && q.low[i] != null ? q.low[i] : Math.min(o, c);
+    rows.push({t: t*1000, sec: t, date: isoOf(t, off), o, h, l, c, v: (q.volume && q.volume[i]) || 0});
+  });
+  if(!rows.length) throw new Error("データがありません：" + sym);
+  const data = {meta, rows};
+  mem.set(key, {data, exp: Date.now() + (ttl || 5*60e3)});
+  return data;
+}
+
+function quoteOf(sym, meta, daily){
+  const n = daily.length, last = daily[n-1], off = meta.gmtoffset || 0;
+  const mtDate = meta.regularMarketTime ? isoOf(meta.regularMarketTime, off) : last.date;
+  const same = last.date === mtDate;
+  const price = meta.regularMarketPrice != null ? meta.regularMarketPrice : last.c;
+  const prev = same ? (n > 1 ? daily[n-2].c : null) : last.c;
+  const today = same ? last : null;
+  return {
+    sym, cur: meta.currency || "", name: NAME[sym] || meta.longName || meta.shortName || sym,
+    price, prev, chg: prev ? price - prev : null, pct: prev ? (price/prev - 1)*100 : null,
+    open: today ? today.o : null,
+    high: meta.regularMarketDayHigh != null ? meta.regularMarketDayHigh : today ? today.h : null,
+    low: meta.regularMarketDayLow != null ? meta.regularMarketDayLow : today ? today.l : null,
+    vol: meta.regularMarketVolume != null ? meta.regularMarketVolume : today ? today.v : null,
+    hi52: meta.fiftyTwoWeekHigh != null ? meta.fiftyTwoWeekHigh : Math.max(...daily.slice(-250).map(r => r.h)),
+    lo52: meta.fiftyTwoWeekLow != null ? meta.fiftyTwoWeekLow : Math.min(...daily.slice(-250).map(r => r.l)),
+    time: meta.regularMarketTime ? meta.regularMarketTime*1000 : last.t,
+    exch: meta.fullExchangeName || meta.exchangeName || ""
+  };
+}
+
+/* 予想に使う「確定した終値」：取引中の当日分は除き、土日・重複を除く */
+function closedDaily(meta, daily){
+  const reg = meta.currentTradingPeriod && meta.currentTradingPeriod.regular;
+  const now = Date.now()/1000;
+  let rows = daily;
+  if(reg && now >= reg.start && now < reg.end){
+    const td = isoOf(reg.start, meta.gmtoffset || 0);
+    if(rows.length && rows[rows.length-1].date === td) rows = rows.slice(0, -1);
+  }
+  const map = new Map();
+  rows.forEach(r => { const wd = new Date(r.date + "T00:00:00Z").getUTCDay(); if(wd === 0 || wd === 6) return; map.set(r.date, r); });
+  return [...map.values()].sort((a,b) => a.date < b.date ? -1 : 1);
+}
+
+/* ---------- ニュース ---------- */
+async function fetchNews(q, lang){
+  const key = "nw:" + lang + ":" + q;
+  const c = store.get(key); if(c) return c;
+  const loc = lang === "en" ? "hl=en-US&gl=US&ceid=US:en" : "hl=ja&gl=JP&ceid=JP:ja";
+  const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:3d") + "&" + loc;
+  const xml = new DOMParser().parseFromString(await fetchText(url), "text/xml");
+  const items = [...xml.querySelectorAll("item")].slice(0, 20).map(it => {
+    const g = s => { const e = it.querySelector(s); return e ? e.textContent.trim() : ""; };
+    const src = g("source"); let title = g("title");
+    if(src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3));
+    const d = new Date(g("pubDate")).getTime();
+    return {title, link: g("link"), src, date: isFinite(d) ? d : Date.now()};
+  });
+  items.forEach(n => n.s = sentiment(n.title));
+  store.set(key, items, 30*60e3);
+  return items;
+}
+const POS = ["過去最高益","上方修正","最高値","好決算","過去最高","自社株買い","増益","増収","増配","反発","急騰","続伸","上昇","高値","好調","堅調","回復","改善","拡大","上振れ","利下げ","緩和","合意","買い","強気","黒字","躍進","最高",
+  "record high","rate cut","buyback","upgrade","surge","soar","rally","beats","beat","raises","growth","gains","jumps","rises","rebound","strong","bullish","outperform","boost"];
+const NEG = ["金利上昇","物価上昇","下方修正","景気後退","引き締め","減益","減収","赤字","減配","急落","暴落","続落","反落","下落","安値","不振","低迷","懸念","悪化","縮小","下振れ","利上げ","リセッション","戦争","紛争","攻撃","制裁","関税","破綻","倒産","不正","訴訟","リコール","停止","売り","弱気","失速","ショック","危機","地震","警戒","不安","減速",
+  "rate hike","sell-off","selloff","cuts guidance","recession","downgrade","plunge","slump","tumble","falls","drops","decline","miss","war","tariff","sanctions","bearish","weak","layoffs","lawsuit","probe","crisis","inflation","fears","slowdown"];
+const DICT = [...POS.map(w => [w,1]), ...NEG.map(w => [w,-1])].sort((a,b) => b[0].length - a[0].length)
+  .map(([w,v]) => [/^[\x20-\x7e]+$/.test(w) ? new RegExp("\\b" + w.replace(/-/g,"\\-") + "(s|es|d|ed|ing)?\\b","g") : new RegExp(w,"g"), v]);
+function sentiment(title){
+  let s = " " + title.toLowerCase() + " ", p = 0, n = 0;
+  for(const [re, v] of DICT){ const m = s.match(re); if(m){ if(v > 0) p += m.length; else n += m.length; s = s.replace(re, " "); } }
+  return p + n === 0 ? 0 : (p - n) / (p + n);
+}
+function newsScore(items){
+  if(!items || !items.length) return null;
+  let sw = 0, s = 0, pos = 0, neg = 0; const now = Date.now();
+  items.forEach(n => { const w = Math.exp(-Math.max(0,(now - n.date)/864e5) / 2); s += n.s*w; sw += w; if(n.s > 0) pos++; else if(n.s < 0) neg++; });
+  return {score: sw ? clip(s/sw*1.6) : 0, n: items.length, pos, neg};
+}
+function tag(s){ return s > 0 ? '<span class="tag p">明</span>' : s < 0 ? '<span class="tag n">暗</span>' : '<span class="tag z">中</span>'; }
+function newsList(items){
+  if(!items || !items.length) return '<div class="hint">見出しが見つかりませんでした。</div>';
+  return '<ul class="news">' + items.map(n => `<li>${tag(n.s)}<div><a href="${esc(safeUrl(n.link))}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a><div class="meta">${esc(n.src)}・${ago(n.date)}</div></div></li>`).join("") + "</ul>";
+}
+
+/* ---------- テクニカル指標 ---------- */
+function sma(a, n){ const o = Array(a.length).fill(null); let s = 0; for(let i=0;i<a.length;i++){ s += a[i]; if(i>=n) s -= a[i-n]; if(i>=n-1) o[i] = s/n; } return o; }
+function ema(a, n){ const o = Array(a.length).fill(null); const k = 2/(n+1); const st = a.findIndex(v => v != null);
+  if(st < 0 || st + n > a.length) return o; let s = 0; for(let i=st;i<st+n;i++) s += a[i];
+  let e = s/n; o[st+n-1] = e; for(let i=st+n;i<a.length;i++){ e = a[i]*k + e*(1-k); o[i] = e; } return o; }
+function rsiArr(c, n=14){ const o = Array(c.length).fill(null); let g=0, l=0;
+  for(let i=1;i<c.length;i++){ const d = c[i]-c[i-1];
+    if(i<=n){ g += Math.max(d,0); l += Math.max(-d,0); if(i===n){ g/=n; l/=n; o[i] = l===0 ? 100 : 100-100/(1+g/l); } }
+    else { g = (g*(n-1)+Math.max(d,0))/n; l = (l*(n-1)+Math.max(-d,0))/n; o[i] = l===0 ? 100 : 100-100/(1+g/l); } }
+  return o; }
+function indicators(c){
+  const e12 = ema(c,12), e26 = ema(c,26);
+  const macd = c.map((_,i) => e12[i]!=null && e26[i]!=null ? e12[i]-e26[i] : null);
+  const sig = ema(macd, 9);
+  const bbM = sma(c,20), bbU = Array(c.length).fill(null), bbL = Array(c.length).fill(null);
+  for(let i=19;i<c.length;i++){ let v=0; for(let k=i-19;k<=i;k++) v += (c[k]-bbM[i])**2; const sd = Math.sqrt(v/20); bbU[i] = bbM[i]+2*sd; bbL[i] = bbM[i]-2*sd; }
+  return {sma5:sma(c,5), sma25:sma(c,25), sma75:sma(c,75), rsi:rsiArr(c,14), hist: macd.map((m,i) => m!=null && sig[i]!=null ? m-sig[i] : null), bbU, bbL};
+}
+function volAt(c, i, n=20){ if(i < n) return null; const r = []; for(let k=i-n+1;k<=i;k++) r.push(Math.log(c[k]/c[k-1]));
+  const m = r.reduce((a,b)=>a+b,0)/n; return Math.sqrt(r.reduce((a,b)=>a+(b-m)**2,0)/(n-1)); }
+function slopeAt(c, i, n=20){ let sx=0,sy=0,sxy=0,sxx=0; for(let k=0;k<n;k++){ const y = Math.log(c[i-n+1+k]); sx+=k; sy+=y; sxy+=k*y; sxx+=k*k; } return (n*sxy-sx*sy)/(n*sxx-sx*sx); }
+const TECH_W = {ma:.20, rsi:.15, macd:.20, bb:.10, trend:.20, mom:.15};
+function techAt(c, I, i){
+  const px = c[i], v = volAt(c,i) || 0.01, out = [];
+  { const a = px > I.sma25[i] ? 1 : -1, b = I.sma5[i] > I.sma25[i] ? 1 : -1, d = I.sma75[i]!=null ? (I.sma25[i] > I.sma75[i] ? 1 : -1) : 0;
+    let s = (a+b+d)/(d ? 3 : 2), note = "";
+    for(let k=Math.max(1,i-4);k<=i;k++){
+      if(I.sma5[k-1] <= I.sma25[k-1] && I.sma5[k] > I.sma25[k]){ s = clip(s+.3); note = "直近でゴールデンクロス"; }
+      if(I.sma5[k-1] >= I.sma25[k-1] && I.sma5[k] < I.sma25[k]){ s = clip(s-.3); note = "直近でデッドクロス"; } }
+    if(!note) note = (a>0 ? "株価は25日線より上" : "株価は25日線より下") + "・" + (b>0 ? "5日線＞25日線" : "5日線＜25日線") + (d ? (d>0 ? "・25日線＞75日線" : "・25日線＜75日線") : "");
+    out.push({id:"ma", nm:"移動平均（5/25/75日）", s, note}); }
+  { const r = I.rsi[i]; let s, note;
+    if(r < 30){ s = clip(.5+(30-r)/30); note = `RSI ${r.toFixed(0)}：売られすぎ`; }
+    else if(r > 70){ s = clip(-.5-(r-70)/30); note = `RSI ${r.toFixed(0)}：買われすぎ`; }
+    else { s = (r-50)/80; note = `RSI ${r.toFixed(0)}：中立圏`; }
+    out.push({id:"rsi", nm:"RSI（14日）", s, note}); }
+  { const h = I.hist[i]; let s = Math.tanh(h/(px*v*0.5)), note = h > 0 ? "MACDがシグナルより上" : "MACDがシグナルより下";
+    for(let k=Math.max(1,i-2);k<=i;k++){
+      if(I.hist[k-1] <= 0 && I.hist[k] > 0){ s = clip(s+.3); note = "MACDがシグナルを上抜け"; }
+      if(I.hist[k-1] >= 0 && I.hist[k] < 0){ s = clip(s-.3); note = "MACDがシグナルを下抜け"; } }
+    out.push({id:"macd", nm:"MACD（12/26/9）", s, note}); }
+  { const w = I.bbU[i]-I.bbL[i], pb = w > 0 ? (px-I.bbL[i])/w : .5, s = clip((.5-pb)*1.4);
+    out.push({id:"bb", nm:"ボリンジャーバンド（20日±2σ）", s, note: pb > 1 ? "+2σを超えて過熱" : pb < 0 ? "−2σを下回る" : `バンド内の位置 ${Math.round(pb*100)}%`}); }
+  { const sl = slopeAt(c,i,20), s = Math.tanh(sl*20/(v*Math.sqrt(20)));
+    out.push({id:"trend", nm:"回帰トレンド（20日）", s, note:`傾き 1日あたり ${sl>=0?"+":""}${(sl*100).toFixed(2)}%`}); }
+  { const roc = c[i]/c[i-10]-1, s = Math.tanh(roc/(v*Math.sqrt(10)));
+    out.push({id:"mom", nm:"モメンタム（10日）", s, note:`10日間 ${roc>=0?"+":""}${(roc*100).toFixed(1)}%`}); }
+  return {score: clip(out.reduce((a,x) => a + x.s*TECH_W[x.id], 0)), items: out};
+}
+function techBacktest(c, I, h){
+  let hit = 0, n = 0, up = 0, all = 0;
+  for(let i=80;i<c.length-h;i++){
+    const t = techAt(c,I,i).score, ret = c[i+h]/c[i]-1; all++; if(ret > 0) up++;
+    if(Math.abs(t) < .15) continue; n++; if((t>0 && ret>0) || (t<0 && ret<0)) hit++;
+  }
+  return {rate: n ? hit/n : null, n, upRate: all ? up/all : null};
+}
+
+/* ---------- 状態 ---------- */
+const ST = {sym:null, token:0, meta:null, daily:null, closed:null, quote:null, news:null, range:"6mo", H:5, fc:null, series:null, hover:null};
+let WORLD = {}, worldPromise = null;
+
+/* ---------- 指数の帯 ---------- */
+async function loadStrip(){
+  const box = $("#strip");
+  if(!box.children.length) box.innerHTML = STRIP.map(s => `<div class="ix" data-s="${esc(s)}"><div class="n">${esc(NAME[s])}</div><div class="p">…</div><div class="c">&nbsp;</div></div>`).join("");
+  await Promise.allSettled(STRIP.map(async s => {
+    const el = box.querySelector(`[data-s="${CSS.escape(s)}"]`);
+    try{
+      const d = await fetchChart(s, "1mo", "1d", 3*60e3);
+      const q = quoteOf(s, d.meta, d.rows);
+      el.querySelector(".p").textContent = fmt(q.price, s, q.cur);
+      el.querySelector(".c").innerHTML = `<span class="${chgCls(q.chg)}">${q.chg == null ? "—" : (q.chg>=0?"+":"−") + Math.abs(q.pct).toFixed(2) + "%"}</span>`;
+    }catch(e){ el.querySelector(".p").textContent = "取得失敗"; el.querySelector(".p").style.fontSize = "12px"; }
+  }));
+}
+$("#strip").addEventListener("click", e => { const el = e.target.closest(".ix"); if(el) openSym(el.dataset.s); });
+
+/* ---------- お気に入り ---------- */
+function getWL(){ const w = store.get("wl"); return Array.isArray(w) ? w : DEFAULT_WL.slice(); }
+function setWL(w){ store.set("wl", w, 0); }
+async function loadWL(){
+  const list = getWL(), box = $("#wl");
+  if(!list.length){ box.innerHTML = '<li style="cursor:default;display:block"><span class="hint">まだありません</span></li>'; return; }
+  box.innerHTML = list.map(s => `<li data-s="${esc(s)}" class="${s===ST.sym?"on":""}"><div><div class="nm">${esc(NAME[s] || s)}</div><div class="cd">${esc(s.replace(/\.T$/,""))}</div></div><canvas></canvas><div><div class="px">…</div><div class="pc">&nbsp;</div></div><button class="x" data-del="${esc(s)}" aria-label="外す">×</button></li>`).join("");
+  await Promise.allSettled(list.map(async s => {
+    const li = box.querySelector(`li[data-s="${CSS.escape(s)}"]`); if(!li) return;
+    try{
+      const d = await fetchChart(s, "1mo", "1d", 3*60e3);
+      const q = quoteOf(s, d.meta, d.rows);
+      li.querySelector(".nm").textContent = q.name;
+      li.querySelector(".px").textContent = fmt(q.price, s, q.cur);
+      li.querySelector(".pc").innerHTML = `<span class="${chgCls(q.chg)}">${q.chg == null ? "—" : (q.chg>=0?"+":"−") + Math.abs(q.pct).toFixed(2) + "%"}</span>`;
+      spark(li.querySelector("canvas"), d.rows.map(r => r.c), q.chg);
+    }catch(e){ li.querySelector(".px").textContent = "失敗"; }
+  }));
+}
+function spark(cv, arr, chg){
+  const dpr = window.devicePixelRatio || 1, W = 64, H = 24; cv.width = W*dpr; cv.height = H*dpr;
+  const g = cv.getContext("2d"); g.scale(dpr,dpr);
+  const mn = Math.min(...arr), mx = Math.max(...arr), rg = mx - mn || 1;
+  g.beginPath(); arr.forEach((v,i) => { const x = i/(arr.length-1)*(W-2)+1, y = H-2-(v-mn)/rg*(H-4); i ? g.lineTo(x,y) : g.moveTo(x,y); });
+  g.strokeStyle = chg >= 0 ? "#ff5a6e" : "#3fa7ff"; g.lineWidth = 1.4; g.stroke();
+}
+$("#wl").addEventListener("click", e => {
+  const del = e.target.closest("[data-del]");
+  if(del){ e.stopPropagation(); setWL(getWL().filter(s => s !== del.dataset.del)); loadWL(); renderQuote(); return; }
+  const li = e.target.closest("li[data-s]"); if(li) openSym(li.dataset.s);
+});
+
+/* ---------- 検索・プリセット ---------- */
+let curTab = "jp";
+function renderChips(){ $("#chips").innerHTML = PRESETS[curTab].map(([s,n]) => `<div class="chip" data-s="${esc(s)}">${esc(n)}<span>${esc(s.replace(/\.T$/,""))}</span></div>`).join(""); }
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("on")); t.classList.add("on"); curTab = t.dataset.mk; renderChips(); }));
+$("#chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if(c) openSym(c.dataset.s); });
+$("#goBtn").addEventListener("click", () => { const v = $("#sym").value; if(v.trim()) openSym(normSym(v)); });
+$("#sym").addEventListener("keydown", e => { if(e.key === "Enter"){ const v = $("#sym").value; if(v.trim()) openSym(normSym(v)); } });
+
+/* ---------- 銘柄を開く ---------- */
+async function openSym(sym, opts = {}){
+  const token = ++ST.token;
+  ST.sym = sym; ST.hover = null;
+  document.querySelectorAll("#wl li").forEach(li => li.classList.toggle("on", li.dataset.s === sym));
+  if(!opts.quiet){
+    $("#quoteCard").innerHTML = `<div class="loading">${esc(NAME[sym] || sym)} を読み込み中…</div>`;
+    $("#fcCard").innerHTML = '<h2>📏 予想レンジ</h2><div class="loading">計算待ち…</div>';
+    $("#sigCard").innerHTML = '<h2>🧮 計算式とニュースの判定</h2><div class="loading">計算待ち…</div>';
+    $("#newsCard").innerHTML = '<h2>📰 この銘柄のニュース</h2><div class="loading">読み込み中…</div>';
+    if(opts.scroll !== false && window.innerWidth < 980) $("#quoteCard").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+  let d;
+  try{ d = await fetchChart(sym, "1y", "1d", 5*60e3); }
+  catch(e){
+    if(token !== ST.token) return;
+    $("#quoteCard").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint" style="font-size:12px">・アプリ内のファイルプレビューでは外部につながらないため、株価を取得できません。GitHub Pagesなどに置いて、SafariやChromeで開いてください。<br>・コードが正しいか確認し、少し時間をおいて ↻ を押してください。<br>・無料の中継が混み合っていることがあります（下の「データ取得の設定」で自分専用の中継を登録すると安定します）。</div>`;
+    ST.series = null; drawCandles(); return;
+  }
+  if(token !== ST.token) return;
+  ST.meta = d.meta; ST.daily = d.rows; ST.quote = quoteOf(sym, d.meta, d.rows);
+  ST.closed = closedDaily(d.meta, d.rows);
+  renderQuote();
+  computeForecast();
+  await loadSeries();
+  if(token !== ST.token) return;
+  // ニュースと世界動向
+  const q = ST.quote, mk = marketOf(sym);
+  let query = q.name.replace(/\s*(CORP(ORATION)?|INC\.?|CO\.?,?\s*LTD\.?|LTD\.?|HOLDINGS?|GROUP|PLC|CLASS [A-Z])\s*$/i, "").trim(), lang = "ja";
+  if(mk === "us" && !sym.startsWith("^")){ lang = "en"; query += " stock"; }
+  else if(/\.T$/.test(sym) && !NAME[sym]) query = sym.replace(/\.T$/,"") + " " + query;
+  const [nr] = await Promise.allSettled([fetchNews(query, lang), loadWorld()]);
+  if(token !== ST.token) return;
+  ST.news = nr.status === "fulfilled" ? nr.value : null;
+  renderNews(); renderSignals();
+}
+
+/* ---------- 相場情報 ---------- */
+function renderQuote(){
+  const q = ST.quote; if(!q) return;
+  const inWL = getWL().includes(q.sym), s = q.sym, cur = q.cur;
+  const t = new Date(q.time);
+  const tStr = t.toLocaleString("ja-JP",{month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"});
+  $("#quoteCard").innerHTML = `
+    <div class="qhead">
+      <div><div class="qname">${esc(q.name)}</div><div class="qcode">${esc(s.replace(/\.T$/,""))}${q.exch ? "・" + esc(q.exch) : ""}${cur ? "・" + esc(cur) : ""}</div></div>
+      <button class="star ${inWL?"on":""}" id="starBtn">${inWL ? "★ お気に入り" : "☆ お気に入り"}</button>
+    </div>
+    <div class="qprice"><div class="p">${fmtPx(q.price, s, cur)}</div><div class="c ${chgCls(q.chg)}">${fmtChg(q.chg, q.pct, s, cur)}</div></div>
+    <div class="qtime">${tStr} 時点（日本時間）・リアルタイムではありません</div>
+    <div class="stats">
+      <div class="st"><div class="k">始値</div><div class="v">${fmt(q.open, s, cur)}</div></div>
+      <div class="st"><div class="k">高値</div><div class="v">${fmt(q.high, s, cur)}</div></div>
+      <div class="st"><div class="k">安値</div><div class="v">${fmt(q.low, s, cur)}</div></div>
+      <div class="st"><div class="k">前日終値</div><div class="v">${fmt(q.prev, s, cur)}</div></div>
+      <div class="st"><div class="k">出来高</div><div class="v">${fmtVol(q.vol)}</div></div>
+      <div class="st"><div class="k">52週高値</div><div class="v">${fmt(q.hi52, s, cur)}</div></div>
+      <div class="st"><div class="k">52週安値</div><div class="v">${fmt(q.lo52, s, cur)}</div></div>
+      <div class="st"><div class="k">52週の位置</div><div class="v">${q.hi52 > q.lo52 ? Math.round((q.price-q.lo52)/(q.hi52-q.lo52)*100) + "%" : "—"}</div></div>
+    </div>`;
+  $("#starBtn").addEventListener("click", () => {
+    const w = getWL(); setWL(w.includes(s) ? w.filter(x => x !== s) : [...w, s]); renderQuote(); loadWL();
+  });
+}
+
+/* ---------- 予想レンジ（仕様書の方式） ---------- */
+function computeForecast(){
+  const box = $("#fcCard"), rows = ST.closed, H = ST.H;
+  ST.fc = null;
+  if(!rows || !ST.quote){ return; }
+  const warnings = [];
+  for(let i=1;i<rows.length;i++){
+    const gap = (Date.parse(rows[i].date) - Date.parse(rows[i-1].date))/864e5;
+    if(gap > 5) warnings.push(`${rows[i-1].date} と ${rows[i].date} の間が${gap}日空いています。データが抜けている可能性があります。`);
+  }
+  const res = forecastDaily(rows.map(r => ({date:r.date, close:r.c})), H);
+  const s = ST.quote.sym, cur = ST.quote.cur;
+  const warnHtml = warnings.length ? `<div class="warn"><ul class="msg">${warnings.slice(-3).map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+  if(!res.available){ box.innerHTML = `<h2>📏 予想レンジ</h2><div class="err">${esc(res.reason)}</div>${warnHtml}`; drawCandles(); return; }
+  ST.fc = res;
+  const c = res.calibration, last = res.points[H-1];
+  const sp = v => v == null ? "—" : v.toFixed(1) + "%";
+  const calib = c.samples > 0
+    ? `過去 <b>${c.samples}回</b>の検証で、68% の範囲に <b>${sp(c.within68_pct)}</b>、95% の範囲に <b>${sp(c.within95_pct)}</b> が入りました。上下の向きの的中率は <b>${c.direction_samples > 0 ? sp(c.direction_hit_pct) : "—"}</b>${c.direction_samples > 0 ? `（${c.direction_samples}回）` : "（検証数が足りない）"}。`
+    : "的中率：<b>検証数が足りない</b>ため出せません。";
+  box.innerHTML = `
+    <h2>📏 予想レンジ <small>${H}営業日先まで</small></h2>
+    <div class="base">${md(res.base_date)}の終値 ${fmtPx(res.base_price, s, cur)}からの予測（入力データに基づく）</div>
+    <div class="hint" style="margin-top:2px">リアルタイムの予測ではありません。取引中の当日分は使わず、確定した終値を起点にしています。</div>
+    <div class="calib">${calib}</div>
+    <div class="kvs">
+      <div class="kv"><div class="k">${H}営業日後の中心</div><div class="v">${fmt(last.center, s, cur)}</div></div>
+      <div class="kv"><div class="k">68% の範囲</div><div class="v" style="font-size:13px">${fmt(last.lo68, s, cur)}〜${fmt(last.hi68, s, cur)}</div></div>
+      <div class="kv"><div class="k">95% の範囲</div><div class="v" style="font-size:13px">${fmt(last.lo95, s, cur)}〜${fmt(last.hi95, s, cur)}</div></div>
+      <div class="kv"><div class="k">値動きの大きさ σ（1日）</div><div class="v">${res.sigma_pct.toFixed(4)}%</div></div>
+      <div class="kv"><div class="k">向き μ（1日）</div><div class="v">${res.drift_pct.toFixed(4)}%</div></div>
+      <div class="kv"><div class="k">幅の倍率 z68 / z95</div><div class="v" style="font-size:13px">${res.z68.toFixed(4)} / ${res.z95.toFixed(4)}</div></div>
+    </div>
+    ${res.notes.length ? `<div class="warn" style="margin-top:8px"><ul class="msg">${res.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${warnHtml}
+    <details><summary>日ごとの予測を見る</summary>
+    <div class="tbl"><table>
+      <tr><th>日数</th><th>日付</th><th>中心</th><th>68% の範囲</th><th>95% の範囲</th></tr>
+      ${res.points.map(p => `<tr><td>${p.k}日後</td><td style="text-align:left">${p.date}</td><td>${p.center.toFixed(2)}</td><td>${p.lo68.toFixed(2)}〜${p.hi68.toFixed(2)}</td><td>${p.lo95.toFixed(2)}〜${p.hi95.toFixed(2)}</td></tr>`).join("")}
+    </table></div>
+    <div class="hint">土日以外を1日として数えた目安の日付です（祝日も数えるため、実際の日付は祝日の分だけ後ろにずれます）。σ に使った収益率 ${res.returns_used}個。</div>
+    </details>`;
+  drawCandles();
+}
+
+/* ---------- 計算式とニュースの判定（参考） ---------- */
+function renderSignals(){
+  const box = $("#sigCard"), rows = ST.closed;
+  if(!rows || rows.length < 90){ box.innerHTML = '<h2>🧮 計算式とニュースの判定</h2><div class="hint">計算に必要な日数分のデータがありません（90営業日以上）。</div>'; return; }
+  const c = rows.map(r => r.c), I = indicators(c), i = c.length - 1, T = techAt(c, I, i);
+  const N = newsScore(ST.news), mk = marketOf(ST.sym), WW = mk === "jp" ? W_JP : W_US;
+  let ws = 0, wsum = 0; REGIONS.forEach(r => { const w = WORLD[r.id]; if(w && w.n){ ws += w.score*WW[r.id]; wsum += WW[r.id]; } });
+  const Wd = wsum ? ws/wsum : null;
+  const parts = [[T.score,.60]]; if(N) parts.push([N.score,.25]); if(Wd != null) parts.push([Wd,.15]);
+  const S = clip(parts.reduce((a,x) => a + x[0]*x[1], 0) / parts.reduce((a,x) => a + x[1], 0));
+  const bt = techBacktest(c, I, ST.H);
+  const dirTxt = S > .15 ? "▲ 上向き" : S < -.15 ? "▼ 下向き" : "▶ 方向感なし";
+  box.innerHTML = `
+    <h2>🧮 計算式とニュースの判定 <small>参考</small></h2>
+    <div class="verdict"><div class="d ${scoreCls(S)}">${dirTxt}</div>
+      <div class="s">総合 <b class="${scoreCls(S)}">${fmtScore(S)}</b>（−100〜+100）<br>計算式 ${fmtScore(T.score)}・ニュース ${N ? fmtScore(N.score) : "—"}・世界動向 ${Wd != null ? fmtScore(Wd) : "—"}</div></div>
+    <div class="hint" style="margin:-2px 0 6px">計算式だけで向きを判定した過去1年の的中率（${ST.H}営業日後）：<b>${bt.rate != null ? (bt.rate*100).toFixed(0) + "%" : "—"}</b>（${bt.n}回）／比較：いつも「上向き」とした場合 ${bt.upRate != null ? (bt.upRate*100).toFixed(0) + "%" : "—"}</div>
+    <table class="sig"><tr><th>計算式</th><th style="width:72px">判定</th></tr>
+    ${T.items.map(x => `<tr><td>${esc(x.nm)}<div class="hint" style="margin-top:1px">${esc(x.note)}</div></td><td><b class="${scoreCls(x.s)}">${fmtScore(x.s)}</b>${bar(x.s)}</td></tr>`).join("")}
+    </table>`;
+}
+
+function renderNews(){
+  const N = newsScore(ST.news);
+  $("#newsCard").innerHTML = `<h2>📰 この銘柄のニュース <small>${N ? `明るい ${N.pos}件・暗い ${N.neg}件` : ""}</small></h2>` +
+    (ST.news ? newsList(ST.news.slice(0,10)) : '<div class="hint">ニュースを取得できませんでした。</div>');
+}
+
+/* ---------- 世界動向 ---------- */
+function loadWorld(force){
+  if(worldPromise && !force) return worldPromise;
+  const box = $("#regions");
+  box.innerHTML = REGIONS.map(r => `<div class="region" data-id="${r.id}"><div class="nm">${r.nm}</div><div class="sc" style="color:var(--sub)">…</div><div class="cnt">取得中</div></div>`).join("");
+  worldPromise = Promise.allSettled(REGIONS.map(r => fetchNews(r.q, "ja"))).then(res => {
+    res.forEach((x,i) => {
+      const r = REGIONS[i], el = box.querySelector(`[data-id="${r.id}"]`);
+      const w = x.status === "fulfilled" ? {items: x.value, ...(newsScore(x.value) || {score:0,n:0,pos:0,neg:0})} : null;
+      WORLD[r.id] = w;
+      if(!w){ el.querySelector(".sc").textContent = "取得失敗"; el.querySelector(".sc").style.fontSize = "13px"; el.querySelector(".cnt").textContent = ""; return; }
+      el.querySelector(".sc").outerHTML = `<div class="sc ${scoreCls(w.score)}">${fmtScore(w.score)}</div>`;
+      el.querySelector(".cnt").innerHTML = `明 ${w.pos}・暗 ${w.neg}（${w.n}件）${bar(w.score)}`;
+    });
+    $("#worldTime").textContent = Object.values(WORLD).some(Boolean) ? new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) + " 更新" : "取得できませんでした";
+    return WORLD;
+  });
+  return worldPromise;
+}
+$("#regions").addEventListener("click", e => {
+  const el = e.target.closest(".region"); if(!el) return;
+  const w = WORLD[el.dataset.id], r = REGIONS.find(x => x.id === el.dataset.id); if(!w) return;
+  $("#regionNews").innerHTML = `<h2 style="font-size:13px;margin:14px 0 4px">${r.nm} の見出し</h2>` + newsList(w.items.slice(0,8));
+});
+
+/* ---------- チャート用データ ---------- */
+async function loadSeries(){
+  const sym = ST.sym, range = ST.range, token = ST.token;
+  $("#chartNote").textContent = "";
+  try{
+    let rows, kind, ma = [];
+    if(range === "1d" || range === "5d"){
+      const d = await fetchChart(sym, range, range === "1d" ? "5m" : "15m", 2*60e3);
+      if(token !== ST.token || range !== ST.range) return;
+      rows = range === "1d" ? d.rows.filter(r => r.date === d.rows[d.rows.length-1].date) : d.rows;
+      kind = "intra";
+    } else if(range === "5y"){
+      const d = await fetchChart(sym, "5y", "1wk", 30*60e3);
+      if(token !== ST.token || range !== ST.range) return;
+      rows = d.rows; kind = "weekly";
+      const cl = rows.map(r => r.c);
+      ma = [{a: sma(cl,13), col:"#ffb347", nm:"13週"}, {a: sma(cl,26), col:"#5ad1a0", nm:"26週"}];
+    } else {
+      const all = ST.daily, n = {"1mo":22, "6mo":126, "1y":all.length}[range];
+      const s0 = Math.max(0, all.length - n), cl = all.map(r => r.c);
+      rows = all.slice(s0); kind = "daily";
+      ma = [{a: sma(cl,5).slice(s0), col:"#f0e070", nm:"5日"}, {a: sma(cl,25).slice(s0), col:"#ffb347", nm:"25日"}, {a: sma(cl,75).slice(s0), col:"#5ad1a0", nm:"75日"}];
+    }
+    ST.series = {rows, kind, ma, off: ST.meta.gmtoffset || 0};
+  }catch(e){
+    if(token !== ST.token) return;
+    ST.series = null; $("#chartNote").textContent = "チャートのデータを取得できませんでした。";
+  }
+  ST.hover = null; drawCandles();
+}
+document.querySelectorAll(".rt").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".rt").forEach(x => x.classList.remove("on")); t.classList.add("on");
+  ST.range = t.dataset.r; if(ST.daily) loadSeries();
+}));
+$("#optMA").addEventListener("change", () => drawCandles());
+$("#optFc").addEventListener("change", () => drawCandles());
+$("#hSel").addEventListener("change", () => { ST.H = +$("#hSel").value; computeForecast(); renderSignals(); });
+
+/* ---------- ローソク足チャート ---------- */
+function labelOf(r, kind, off){
+  const d = new Date(r.t + off*1000);
+  if(kind === "intra") return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`;
+  if(kind === "weekly") return `${d.getUTCFullYear()}/${d.getUTCMonth()+1}`;
+  return `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
+}
+function drawCandles(){
+  const cv = $("#candle"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const g = cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
+  const S = ST.series;
+  const legend = $("#legend");
+  if(!S || !S.rows.length){ legend.innerHTML = ""; g.fillStyle = "#9aa4b5"; g.font = "12px sans-serif"; g.fillText(ST.sym ? "データを待っています…" : "", 10, 20); return; }
+  const rows = S.rows, n = rows.length;
+  const showMA = $("#optMA").checked && S.ma.length;
+  const fcOn = $("#optFc").checked && S.kind === "daily" && ST.fc && ST.fc.available;
+  const lastIsClosed = fcOn && rows[n-1].date === ST.fc.base_date;
+  // 予想は確定終値の位置から描く（取引中の当日足があればその1本前）
+  let baseIdx = n - 1;
+  if(fcOn && !lastIsClosed){ const k = rows.findIndex(r => r.date === ST.fc.base_date); baseIdx = k >= 0 ? k : n - 1; }
+  const fcPts = fcOn ? ST.fc.points : [];
+  const slots = Math.max(n, baseIdx + 1 + fcPts.length);
+  const L = 4, R = 58, T = 8, B = 20, volH = Math.round((H - T - B) * 0.18), gap = 8, pBot = H - B - volH - gap;
+  let mn = Infinity, mx = -Infinity;
+  rows.forEach(r => { mn = Math.min(mn, r.l); mx = Math.max(mx, r.h); });
+  if(showMA) S.ma.forEach(m => m.a.forEach(v => { if(v != null){ mn = Math.min(mn,v); mx = Math.max(mx,v); } }));
+  fcPts.forEach(p => { mn = Math.min(mn, p.lo95); mx = Math.max(mx, p.hi95); });
+  const prevC = S.kind === "intra" && ST.quote ? ST.quote.prev : null;
+  if(prevC && ST.range === "1d"){ mn = Math.min(mn, prevC); mx = Math.max(mx, prevC); }
+  const pad = (mx - mn) * 0.05 || 1; mn -= pad; mx += pad;
+  const sw = (W - L - R) / slots, X = i => L + sw*(i + .5), Y = v => T + (1 - (v - mn)/(mx - mn)) * (pBot - T);
+  const s = ST.sym, cur = ST.quote ? ST.quote.cur : "";
+  // 目盛り
+  g.font = "10px sans-serif"; g.lineWidth = 1;
+  for(let k=0;k<=4;k++){ const v = mn + (mx-mn)*k/4, y = Y(v);
+    g.strokeStyle = "#232a37"; g.beginPath(); g.moveTo(L,y); g.lineTo(W-R,y); g.stroke();
+    g.fillStyle = "#9aa4b5"; g.textAlign = "left"; g.fillText(fmt(v, s, cur), W-R+4, y+3); }
+  g.textAlign = "center"; g.fillStyle = "#9aa4b5";
+  const lblN = Math.max(2, Math.floor((W - L - R) / 80)), stepL = Math.max(1, Math.round(n / lblN));
+  for(let i = Math.floor(stepL/2); i < n; i += stepL) g.fillText(labelOf(rows[i], S.kind, S.off), X(i), H - 5);
+  // 予想レンジの帯
+  if(fcOn){
+    const bx = X(baseIdx), by = Y(rows[baseIdx].c);
+    const area = (lo, hi, fill) => { g.beginPath(); g.moveTo(bx, by);
+      fcPts.forEach((p,j) => g.lineTo(X(baseIdx+j+1), Y(p[hi])));
+      for(let j=fcPts.length-1;j>=0;j--) g.lineTo(X(baseIdx+j+1), Y(fcPts[j][lo]));
+      g.closePath(); g.fillStyle = fill; g.fill(); };
+    area("lo95","hi95","rgba(124,140,255,.16)");
+    area("lo68","hi68","rgba(124,140,255,.38)");
+    g.beginPath(); g.moveTo(bx, by); fcPts.forEach((p,j) => g.lineTo(X(baseIdx+j+1), Y(p.center)));
+    g.setLineDash([5,4]); g.strokeStyle = "#b8c2ff"; g.lineWidth = 1.6; g.stroke(); g.setLineDash([]);
+    g.strokeStyle = "#556"; g.setLineDash([2,3]); g.beginPath(); g.moveTo(bx, T); g.lineTo(bx, pBot); g.stroke(); g.setLineDash([]);
+  }
+  // 前日終値（1日）
+  if(prevC && ST.range === "1d"){ g.strokeStyle = "#8890a0"; g.setLineDash([3,3]); g.beginPath(); g.moveTo(L, Y(prevC)); g.lineTo(W-R, Y(prevC)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#8890a0"; g.textAlign = "left"; g.fillText("前日終値", L + 2, Y(prevC) - 3); }
+  // 出来高
+  const vmax = Math.max(...rows.map(r => r.v)) || 0;
+  const bw = Math.max(1, Math.min(14, sw * 0.68));
+  if(vmax > 0) rows.forEach((r,i) => { const hh = r.v / vmax * volH; g.fillStyle = r.c >= r.o ? "rgba(255,90,110,.45)" : "rgba(63,167,255,.45)"; g.fillRect(X(i) - bw/2, H - B - hh, bw, hh); });
+  // ローソク足
+  rows.forEach((r,i) => {
+    const up = r.c >= r.o, col = up ? "#ff5a6e" : "#3fa7ff", x = X(i);
+    g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(x, Y(r.h)); g.lineTo(x, Y(r.l)); g.stroke();
+    const y1 = Y(Math.max(r.o, r.c)), y2 = Y(Math.min(r.o, r.c)), hh = Math.max(1, y2 - y1);
+    g.fillStyle = col; g.fillRect(x - bw/2, y1, bw, hh);
+  });
+  // 移動平均
+  if(showMA) S.ma.forEach(m => { g.beginPath(); let st = false; m.a.forEach((v,i) => { if(v == null) return; st ? g.lineTo(X(i),Y(v)) : (g.moveTo(X(i),Y(v)), st = true); }); g.strokeStyle = m.col; g.lineWidth = 1.2; g.stroke(); });
+  // なぞった位置
+  const hv = ST.hover;
+  if(hv != null){
+    const x = X(hv); g.strokeStyle = "rgba(232,236,243,.5)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke();
+    let v = null;
+    if(hv < n) v = rows[hv].c; else if(fcOn){ const p = fcPts[hv - baseIdx - 1]; if(p) v = p.center; }
+    if(v != null){ const y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W-R, y); g.stroke();
+      g.fillStyle = "#e8ecf3"; g.fillRect(W-R+1, y-8, R-2, 16); g.fillStyle = "#0f1218"; g.textAlign = "left"; g.fillText(fmt(v, s, cur), W-R+4, y+3); }
+  }
+  // 凡例
+  let lg = "";
+  if(showMA) lg += S.ma.map(m => `<span><i style="background:${m.col}"></i>${m.nm}移動平均</span>`).join("");
+  if(fcOn) lg += `<span><i style="background:rgba(124,140,255,.6);height:8px"></i>68% の範囲</span><span><i style="background:rgba(124,140,255,.25);height:8px"></i>95% の範囲</span><span><i style="background:#b8c2ff"></i>中心線</span>`;
+  legend.innerHTML = lg;
+  $("#chartNote").textContent = ($("#optFc").checked && S.kind !== "daily") ? "予想レンジは日足（1か月・6か月・1年）のときに表示します。" : "";
+  ST._geo = {L, sw, slots, n, baseIdx, fcOn, fcPts};
+}
+function hoverAt(clientX){
+  const S = ST.series, G = ST._geo; if(!S || !G) return;
+  const rc = $("#candle").getBoundingClientRect();
+  let i = Math.floor((clientX - rc.left - G.L) / G.sw);
+  const maxI = G.fcOn ? G.baseIdx + G.fcPts.length : G.n - 1;
+  i = Math.max(0, Math.min(maxI, i));
+  ST.hover = i; drawCandles();
+  const s = ST.sym, cur = ST.quote ? ST.quote.cur : "";
+  if(i < G.n){
+    const r = S.rows[i], d = new Date(r.t + S.off*1000);
+    const ds = S.kind === "intra" ? `${d.getUTCMonth()+1}/${d.getUTCDate()} ${labelOf(r,"intra",S.off)}` : `${d.getUTCFullYear()}/${d.getUTCMonth()+1}/${d.getUTCDate()}${S.kind === "weekly" ? "の週" : ""}`;
+    const prev = i > 0 ? S.rows[i-1].c : null, ch = prev ? (r.c/prev - 1)*100 : null;
+    $("#ohlc").innerHTML = `${ds}　始 ${fmt(r.o,s,cur)}　高 ${fmt(r.h,s,cur)}　安 ${fmt(r.l,s,cur)}　終 <b>${fmt(r.c,s,cur)}</b>${ch != null ? `　<span class="${chgCls(ch)}">${ch>=0?"+":"−"}${Math.abs(ch).toFixed(2)}%</span>` : ""}　出来高 ${fmtVol(r.v)}`;
+  } else {
+    const p = G.fcPts[i - G.baseIdx - 1];
+    if(p) $("#ohlc").innerHTML = `${p.date}（${p.k}営業日後の目安）　中心 <b>${fmt(p.center,s,cur)}</b>　68%：${fmt(p.lo68,s,cur)}〜${fmt(p.hi68,s,cur)}　95%：${fmt(p.lo95,s,cur)}〜${fmt(p.hi95,s,cur)}`;
+  }
+}
+const cvs = $("#candle");
+cvs.addEventListener("pointermove", e => hoverAt(e.clientX));
+cvs.addEventListener("pointerdown", e => hoverAt(e.clientX));
+cvs.addEventListener("pointerleave", e => { if(e.pointerType === "mouse"){ ST.hover = null; drawCandles(); $("#ohlc").textContent = "チャートを触ると、その日の値が出ます"; } });
+
+/* ---------- 設定・更新 ---------- */
+$("#proxyIn").value = store.get("customProxy") || "";
+$("#proxySave").addEventListener("click", () => {
+  const v = $("#proxyIn").value.trim();
+  if(v && !/^https:\/\//.test(v)){ $("#proxySave").textContent = "https:// で始めてください"; setTimeout(() => $("#proxySave").textContent = "保存", 2000); return; }
+  store.set("customProxy", v || null, 0);
+  $("#proxySave").textContent = "保存しました"; setTimeout(() => $("#proxySave").textContent = "保存", 1500);
+});
+function stamp(){ $("#upd").textContent = new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}) + " 更新"; }
+async function refreshAll(hard){
+  if(hard) mem.clear();
+  stamp();
+  loadStrip(); loadWL();
+  if(ST.sym) openSym(ST.sym, {quiet:true, scroll:false});
+}
+$("#refresh").addEventListener("click", () => refreshAll(true));
+setInterval(() => { if(document.visibilityState === "visible") refreshAll(true); }, 5*60e3);
+let rzW = window.innerWidth;
+window.addEventListener("resize", () => { if(window.innerWidth !== rzW){ rzW = window.innerWidth; drawCandles(); } });
+
+/* ---------- 起動 ---------- */
+renderChips();
+stamp();
+loadStrip();
+loadWL();
+loadWorld();
+openSym("^N225", {scroll:false});
+
+window.__DB = {ST, quoteOf, closedDaily, sentiment, openSym};
+})();
+</script>
+</body>
+</html>
