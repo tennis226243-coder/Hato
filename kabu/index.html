@@ -201,7 +201,7 @@ footer{color:var(--sub);font-size:11px;line-height:1.8;margin-top:20px}
 
   <section class="card">
     <h2>⚙️ データ取得の設定</h2>
-    <div class="hint">Yahoo FinanceとGoogleニュースはブラウザから直接読めないため、無料の中継サーバーを経由しています。止まりやすいときは、自分専用の中継（Cloudflare Workers・無料枠）を登録してください。</div>
+    <div class="hint">一覧にある銘柄と世界動向は、GitHub Actions が30分ごと（取引時間中）に取得したデータを読んでいます。一覧にない銘柄だけは、無料の中継サーバー経由で直接取りに行きます。止まりやすいときは、自分専用の中継（Cloudflare Workers・無料枠）を登録してください。</div>
     <div class="row" style="margin-top:8px">
       <input type="text" id="proxyIn" placeholder="https://xxxx.workers.dev/?url=">
       <button class="sub-btn" id="proxySave">保存</button>
@@ -409,12 +409,26 @@ function fetchText(url){
 }
 
 const mem = new Map();
+/* 同じサイトに GitHub Actions が置いたデータ（kabu/data/）を読む。無ければ null */
+function safeKey(sym){ return sym.replace(/[^A-Za-z0-9]/g, "_"); }
+const localMiss = new Set();
+async function localJSON(path){
+  if(location.protocol === "file:" || localMiss.has(path)) return null;
+  try{
+    const r = await fetch(path + "?t=" + Math.floor(Date.now()/60000), {cache:"no-store"});
+    if(!r.ok){ localMiss.add(path); return null; }
+    return await r.json();
+  }catch(e){ return null; }
+}
 async function fetchChart(sym, range, interval, ttl){
   const key = `ch:${sym}:${range}:${interval}`;
   const m = mem.get(key); if(m && m.exp > Date.now()) return m.data;
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}&includePrePost=false`;
-  let j;
-  try{ j = JSON.parse(await fetchText(url)); }catch(e){ throw new Error("株価を取得できませんでした（" + e.message + "）"); }
+  let j = await localJSON(`data/c/${safeKey(sym)}_${range}_${interval}.json`);
+  if(!j){
+    try{ j = JSON.parse(await fetchText(url)); }
+    catch(e){ throw new Error(NAME[sym] ? "株価を取得できませんでした（" + e.message + "）" : "この銘柄は自動取得の対象外で、中継サーバー経由でも取得できませんでした（" + e.message + "）"); }
+  }
   if(j && j.chart && j.chart.error) throw new Error("銘柄が見つかりません：" + sym);
   const r = j && j.chart && j.chart.result && j.chart.result[0];
   if(!r || !r.timestamp || !r.indicators) throw new Error("データがありません：" + sym);
@@ -469,7 +483,11 @@ function closedDaily(meta, daily){
 }
 
 /* ---------- ニュース ---------- */
-async function fetchNews(q, lang){
+async function fetchNews(q, lang, fileKey){
+  if(fileKey){
+    const loc = await localJSON(`data/n/${fileKey}.json`);
+    if(Array.isArray(loc)){ loc.forEach(n => n.s = sentiment(n.title)); return loc; }
+  }
   const key = "nw:" + lang + ":" + q;
   const c = store.get(key); if(c) return c;
   const loc = lang === "en" ? "hl=en-US&gl=US&ceid=US:en" : "hl=ja&gl=JP&ceid=JP:ja";
@@ -578,7 +596,7 @@ async function loadStrip(){
   await Promise.allSettled(STRIP.map(async s => {
     const el = box.querySelector(`[data-s="${CSS.escape(s)}"]`);
     try{
-      const d = await fetchChart(s, "1mo", "1d", 3*60e3);
+      const d = await fetchChart(s, "1y", "1d", 3*60e3);
       const q = quoteOf(s, d.meta, d.rows);
       el.querySelector(".p").textContent = fmt(q.price, s, q.cur);
       el.querySelector(".c").innerHTML = `<span class="${chgCls(q.chg)}">${q.chg == null ? "—" : (q.chg>=0?"+":"−") + Math.abs(q.pct).toFixed(2) + "%"}</span>`;
@@ -597,12 +615,12 @@ async function loadWL(){
   await Promise.allSettled(list.map(async s => {
     const li = box.querySelector(`li[data-s="${CSS.escape(s)}"]`); if(!li) return;
     try{
-      const d = await fetchChart(s, "1mo", "1d", 3*60e3);
+      const d = await fetchChart(s, "1y", "1d", 3*60e3);
       const q = quoteOf(s, d.meta, d.rows);
       li.querySelector(".nm").textContent = q.name;
       li.querySelector(".px").textContent = fmt(q.price, s, q.cur);
       li.querySelector(".pc").innerHTML = `<span class="${chgCls(q.chg)}">${q.chg == null ? "—" : (q.chg>=0?"+":"−") + Math.abs(q.pct).toFixed(2) + "%"}</span>`;
-      spark(li.querySelector("canvas"), d.rows.map(r => r.c), q.chg);
+      spark(li.querySelector("canvas"), d.rows.slice(-22).map(r => r.c), q.chg);
     }catch(e){ li.querySelector(".px").textContent = "失敗"; }
   }));
 }
@@ -644,7 +662,7 @@ async function openSym(sym, opts = {}){
   try{ d = await fetchChart(sym, "1y", "1d", 5*60e3); }
   catch(e){
     if(token !== ST.token) return;
-    $("#quoteCard").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint" style="font-size:12px">・アプリ内のファイルプレビューでは外部につながらないため、株価を取得できません。GitHub Pagesなどに置いて、SafariやChromeで開いてください。<br>・コードが正しいか確認し、少し時間をおいて ↻ を押してください。<br>・無料の中継が混み合っていることがあります（下の「データ取得の設定」で自分専用の中継を登録すると安定します）。</div>`;
+    $("#quoteCard").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint" style="font-size:12px">・アプリ内のファイルプレビューでは外部につながらないため、株価を取得できません。GitHub Pagesなどに置いて、SafariやChromeで開いてください。<br>・コードが正しいか確認し、少し時間をおいて ↻ を押してください。<br>・一覧にある銘柄は30分ごとに自動で取得しています。一覧にない銘柄は無料の中継サーバー経由になり、止まっていることがあります。</div>`;
     ST.series = null; drawCandles(); return;
   }
   if(token !== ST.token) return;
@@ -659,7 +677,7 @@ async function openSym(sym, opts = {}){
   let query = q.name.replace(/\s*(CORP(ORATION)?|INC\.?|CO\.?,?\s*LTD\.?|LTD\.?|HOLDINGS?|GROUP|PLC|CLASS [A-Z])\s*$/i, "").trim(), lang = "ja";
   if(mk === "us" && !sym.startsWith("^")){ lang = "en"; query += " stock"; }
   else if(/\.T$/.test(sym) && !NAME[sym]) query = sym.replace(/\.T$/,"") + " " + query;
-  const [nr] = await Promise.allSettled([fetchNews(query, lang), loadWorld()]);
+  const [nr] = await Promise.allSettled([fetchNews(query, lang, NAME[sym] ? safeKey(sym) : null), loadWorld()]);
   if(token !== ST.token) return;
   ST.news = nr.status === "fulfilled" ? nr.value : null;
   renderNews(); renderSignals();
@@ -771,7 +789,7 @@ function loadWorld(force){
   if(worldPromise && !force) return worldPromise;
   const box = $("#regions");
   box.innerHTML = REGIONS.map(r => `<div class="region" data-id="${r.id}"><div class="nm">${r.nm}</div><div class="sc" style="color:var(--sub)">…</div><div class="cnt">取得中</div></div>`).join("");
-  worldPromise = Promise.allSettled(REGIONS.map(r => fetchNews(r.q, "ja"))).then(res => {
+  worldPromise = Promise.allSettled(REGIONS.map(r => fetchNews(r.q, "ja", "world_" + r.id))).then(res => {
     res.forEach((x,i) => {
       const r = REGIONS[i], el = box.querySelector(`[data-id="${r.id}"]`);
       const w = x.status === "fulfilled" ? {items: x.value, ...(newsScore(x.value) || {score:0,n:0,pos:0,neg:0})} : null;
@@ -947,9 +965,13 @@ $("#proxySave").addEventListener("click", () => {
   store.set("customProxy", v || null, 0);
   $("#proxySave").textContent = "保存しました"; setTimeout(() => $("#proxySave").textContent = "保存", 1500);
 });
-function stamp(){ $("#upd").textContent = new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}) + " 更新"; }
+async function stamp(){
+  const m = await localJSON("data/meta.json");
+  const t = m && m.updated ? new Date(m.updated) : new Date();
+  $("#upd").textContent = (m ? "データ " : "") + t.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) + (m ? " 取得" : " 更新");
+}
 async function refreshAll(hard){
-  if(hard) mem.clear();
+  if(hard){ mem.clear(); localMiss.clear(); }
   stamp();
   loadStrip(); loadWL();
   if(ST.sym) openSym(ST.sym, {quiet:true, scroll:false});

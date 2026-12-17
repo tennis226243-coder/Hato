@@ -1,0 +1,38 @@
+# 株価ダッシュボード（kabu/）のデータを取得して、サイト全体を GitHub Pages に公開する。
+# 使うには Settings → Pages → Build and deployment の Source を「GitHub Actions」にする。
+name: kabu-data
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,37 0-6 * * 1-5"    # 東京市場の取引時間（日本時間 9:00〜15:30）は30分ごと
+    - cron: "7,37 13-21 * * 1-5"  # 米国市場の取引時間（日本時間 22:30〜翌6:00ごろ）は30分ごと
+    - cron: "23 */3 * * *"        # それ以外も3時間ごとにニュースを更新
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 株価とニュースを取得
+        run: python3 kabu/fetch_data.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
